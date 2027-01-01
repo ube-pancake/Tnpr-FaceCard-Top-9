@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import { activeSchools, players, schoolMap } from './data.js'
-import { TOP_COUNT, canSkip, choose, chooseNeither, currentPair, fillRanking, progress, skipsLeft, startSort } from './sorter.js'
+import { TOP_COUNT, canSkip, choose, chooseNeither, currentPair, facesLeft, fillRanking, keepOnly, progress, skipsLeft, startSort } from './sorter.js'
 import { frameFor, layoutFor, toStyle } from './framing.js'
 import FrameEditor from './FrameEditor.jsx'
 import { fetchPlayCount, sendResult } from './results.js'
@@ -224,10 +224,11 @@ const TAP_GUARD_MS = 400
 
 // The button takes focus so Enter or Space closes this instead of pressing Skip again behind it,
 // and taps are ignored briefly so the second tap of a quick double tap on Skip doesn't dismiss it unread.
-function SkipWarning({ count, onClose }) {
+function SkipWarning({ count, onClose, onKeep }) {
   const { t } = useT()
   const openedAt = useRef(performance.now())
-  const tapClose = () => { if (performance.now() - openedAt.current >= TAP_GUARD_MS) onClose() }
+  const guarded = (action) => () => { if (performance.now() - openedAt.current >= TAP_GUARD_MS) action() }
+  const tapClose = guarded(onClose)
   useEffect(() => {
     const onKey = (event) => { if (event.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -238,13 +239,46 @@ function SkipWarning({ count, onClose }) {
       <div className="modal" role="dialog" aria-modal="true" aria-label={t.skipWarnTitle(count)} onClick={(event) => event.stopPropagation()}>
         <h2>{t.skipWarnTitle(count)}</h2>
         <p>{t.skipWarnText(count)}</p>
-        <button className="primary" onClick={tapClose} autoFocus>{t.skipWarnOk}</button>
+        {count > 0 ? (
+          <button className="primary" onClick={tapClose} autoFocus>{t.skipWarnOk}</button>
+        ) : (
+          <>
+            <button className="primary" onClick={guarded(onKeep)} autoFocus>{t.keepOpen}</button>
+            <button className="secondary" onClick={tapClose}>{t.keepGoing}</button>
+          </>
+        )}
       </div>
     </div>
   )
 }
 
-function Matchup({ state, history, count, teams, onPick, onNeither, skips, onBack, onHome }) {
+// Shown when skips have run out: the player taps the faces they like, and only those are ranked.
+function KeepFaces({ faces, onConfirm, onCancel }) {
+  const { t, nameOf } = useT()
+  const [kept, setKept] = useState([])
+  useEffect(() => { window.scrollTo(0, 0) }, [])
+  const toggle = (id) => setKept((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]))
+  return (
+    <main className="screen">
+      <div className="topbar">
+        <button className="home" onClick={onCancel}>{t.back}</button>
+      </div>
+      <h2>{t.keepTitle}</h2>
+      <p className="sub">{t.keepText}</p>
+      <div className="grid3 keep">
+        {faces.map((id) => (
+          <button key={id} className="card" aria-pressed={kept.includes(id)} onClick={() => toggle(id)}>
+            <Portrait player={playerMap[id]} />
+            <span className="name">{nameOf(playerMap[id])}</span>
+          </button>
+        ))}
+      </div>
+      <button className="primary" onClick={() => onConfirm(kept)} disabled={!kept.length}>{t.keepConfirm(Math.min(kept.length, TOP_COUNT))}</button>
+    </main>
+  )
+}
+
+function Matchup({ state, history, count, teams, onPick, onNeither, skips, onKeep, onBack, onHome }) {
   const canNeither = skips > 0
   const { t, nameOf, altNameOf, teamName, teamsLabel } = useT()
   const pair = currentPair(state)
@@ -304,7 +338,14 @@ function Matchup({ state, history, count, teams, onPick, onNeither, skips, onBac
           <span className="choice-hint">{t.neitherHint}</span> {t.neither}
         </button>
       </div>
-      {canNeither ? <p className="skips-left">{t.skipsLeft(skips)}</p> : <p className="skip-off">{t.skipOff(Math.min(TOP_COUNT, count))}</p>}
+      {canNeither && <p className="skips-left">{t.skipsLeft(skips)}</p>}
+      {!canNeither && state.short && <p className="skip-off">{t.keepRanking}</p>}
+      {!canNeither && !state.short && (
+        <>
+          <p className="skip-off">{t.skipOff(Math.min(TOP_COUNT, count))}</p>
+          <button className="secondary keep-open" onClick={tap(onKeep)}>{t.keepOpen}</button>
+        </>
+      )}
       <p className="keys">{t.keys}</p>
     </main>
   )
@@ -900,26 +941,37 @@ export default function App() {
     const latest = current[current.length - 1]
     return latest.done || !canSkip(latest, ids) ? current : [...current, chooseNeither(latest, ids)]
   })
+  // Open while the player chooses which of the remaining faces to rank.
+  const [keeping, setKeeping] = useState(false)
+  const openKeep = () => {
+    setSkipWarning(null)
+    setKeeping(true)
+  }
+  const confirmKeep = (keep) => {
+    setKeeping(false)
+    updateHistory((current) => [...current, keepOnly(current[current.length - 1], ids, keep)])
+  }
   const restart = () => {
+    setKeeping(false)
     setSaved(loadSaved())
     setSession(null)
     setSkipWarning(null)
   }
 
   // Shown when a new skip (not Back or Resume) leaves LOW_SKIPS or fewer. Teams that start with
-  // that few get it on their first skip instead.
+  // that few get it on their first skip instead. Shown once more when the last skip is used.
   const [skipWarning, setSkipWarning] = useState(null)
   const seenSteps = useRef(0)
   useEffect(() => {
     const steps = history ? history.length : 0
     const added = steps === seenSteps.current + 1
     seenSteps.current = steps
-    if (!added || steps < 2 || state.done) return
+    if (!added || steps < 2 || state.done || state.short) return
     const before = history[steps - 2]
     const skippedBefore = (before.skipped || []).length
     if ((state.skipped || []).length === skippedBefore) return
     const left = skipsLeft(state, ids)
-    if (left <= LOW_SKIPS && (skipsLeft(before, ids) > LOW_SKIPS || !skippedBefore)) setSkipWarning(left)
+    if (left === 0 || (left <= LOW_SKIPS && (skipsLeft(before, ids) > LOW_SKIPS || !skippedBefore))) setSkipWarning(left)
   }, [history])
 
   let screen
@@ -942,6 +994,8 @@ export default function App() {
     screen = <Empty teams={session.teams} onUndo={() => updateHistory((current) => current.slice(0, -1))} onRestart={restart} />
   } else if (state.done) {
     screen = <Result ranked={fillRanking(state, ids)} picked={Math.min(state.ranked.length, TOP_COUNT)} teams={session.teams} onRestart={restart} />
+  } else if (keeping) {
+    screen = <KeepFaces faces={facesLeft(state, ids)} onConfirm={confirmKeep} onCancel={() => setKeeping(false)} />
   } else {
     screen = (
       <Matchup
@@ -952,6 +1006,7 @@ export default function App() {
         onPick={pick}
         onNeither={pickNeither}
         skips={skipsLeft(state, ids)}
+        onKeep={openKeep}
         onBack={() => updateHistory((current) => current.slice(0, -1))}
         onHome={restart}
       />
@@ -973,7 +1028,7 @@ export default function App() {
       {showAbout && <About onClose={() => setShowAbout(false)} />}
       {showUpdates && <Updates onClose={() => setShowUpdates(false)} />}
       {showNews && <RankingNews onClose={closeNews} onOpen={() => { closeNews(); setShowRanking(true) }} />}
-      {skipWarning !== null && state && !state.done && !showRanking && <SkipWarning count={skipWarning} onClose={() => setSkipWarning(null)} />}
+      {skipWarning !== null && state && !state.done && !showRanking && <SkipWarning count={skipWarning} onClose={() => setSkipWarning(null)} onKeep={openKeep} />}
     </LangContext.Provider>
   )
 }

@@ -21,7 +21,7 @@ const NOBODY = '__nobody__'
 const settle = (state, ids) => {
   let { round, next, index, ranked, lostTo, picks } = state
   const skipped = state.skipped || []
-  const finish = (done) => ({ round, next, index, ranked, lostTo, picks, skipped, done })
+  const finish = (done) => ({ round, next, index, ranked, lostTo, picks, skipped, done, ...(state.short && { short: true }) })
   const removed = (id) => lostTo[id].includes(NOBODY)
   // Still in contention: unranked, not removed, and beaten only by ranked or removed characters.
   const contenders = () => {
@@ -87,12 +87,38 @@ export const chooseNeither = (state, ids) => {
   return settle({ ...state, lostTo, skipped: [...(state.skipped || []), a, b], index: state.index + 2, picks: state.picks + 1 }, ids)
 }
 
+// Everyone not skipped yet: the ranked ones first, then those still waiting.
+export const facesLeft = (state, ids) => {
+  const rankedSet = new Set(state.ranked)
+  return [...state.ranked, ...ids.filter((id) => !rankedSet.has(id) && !state.lostTo[id].includes(NOBODY))]
+}
+
+// For players who ran out of skips: drops everyone left except `keep`, then ranks only those, so the
+// result can be shorter than TOP_COUNT. Earlier picks between kept faces still count.
+export const keepOnly = (state, ids, keep) => {
+  const kept = new Set(keep)
+  const dropped = facesLeft(state, ids).filter((id) => !kept.has(id))
+  const lostTo = { ...state.lostTo }
+  dropped.forEach((id) => { lostTo[id] = [...lostTo[id], NOBODY] })
+  return settle({
+    ...state,
+    lostTo,
+    ranked: state.ranked.filter((id) => kept.has(id)),
+    skipped: [...(state.skipped || []), ...dropped],
+    round: [],
+    next: [],
+    index: 0,
+    short: true,
+  }, ids)
+}
+
 // The finished list, topped up to TOP_COUNT (or everyone, for small teams) when "Neither" left it
 // short. Characters brought back are ordered by how many matchups they won, then by skip order.
+// A list the player chose to shorten stays short.
 export const fillRanking = (state, ids) => {
   const target = Math.min(TOP_COUNT, ids.length)
   const ranked = state.ranked.slice(0, target)
-  if (ranked.length >= target) return ranked
+  if (state.short || ranked.length >= target) return ranked
   const wins = Object.fromEntries(ids.map((id) => [id, 0]))
   Object.values(state.lostTo).forEach((winners) => winners.forEach((winner) => { if (winner in wins) wins[winner] += 1 }))
   const rankedSet = new Set(ranked)
@@ -116,5 +142,6 @@ const remainingPicks = (state, count) => {
 
 export const progress = (state, count) => {
   if (state.done) return 100
-  return Math.min(99, Math.round((state.picks / (state.picks + remainingPicks(state, count))) * 100))
+  const total = state.short ? facesLeft(state, Object.keys(state.lostTo)).length : count
+  return Math.min(99, Math.round((state.picks / (state.picks + remainingPicks(state, total))) * 100))
 }

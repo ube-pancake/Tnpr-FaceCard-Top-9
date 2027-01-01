@@ -23,9 +23,15 @@ const strings = {
     skipsLeft: (n) => `Skips left: ${n}`,
     skipWarnTitle: (n) => (n ? `Only ${n} skip${n === 1 ? '' : 's'} left` : 'No skips left'),
     skipWarnText: (n) => (n
-      ? 'When your skips run out, you’ll have to choose from the faces that are left, even ones you aren’t interested in, so they can end up in your Top 9.'
-      : 'You’ve used all your skips, so from now on you’ll choose from the faces that are left, even ones you aren’t interested in, and they can end up in your Top 9.'),
+      ? 'When your skips run out, you’ll have to choose from the faces that are left, even ones you aren’t interested in. You can also finish with a shorter list of only the ones you like.'
+      : 'To fill a Top 9, you’d have to choose from the faces that are left, even ones you aren’t interested in. Or make a shorter list with only the ones you like.'),
     skipWarnOk: 'Got it',
+    keepOpen: 'Only rank the ones I like',
+    keepGoing: 'Keep going with everyone left',
+    keepTitle: 'Who do you like?',
+    keepText: 'Tap the faces you want in your ranking. The rest are left out, so your list can be shorter than 9.',
+    keepConfirm: (n) => (n ? `Make my Top ${n} →` : 'Tap at least one face'),
+    keepRanking: 'Ranking only the faces you chose.',
     smallPoolTitle: 'You selected fewer than 9 characters',
     smallPoolText: (n) => `Your selection only has ${n} characters, so your result will show ${n} faces instead of 9 and the grid will look uneven.`,
     smallPoolStart: 'Start anyway',
@@ -60,6 +66,13 @@ const strings = {
     updatesTitle: 'Updates',
     // Newest first. Dates are YYYY-MM-DD and shown in the page language.
     updatesList: [
+      {
+        date: '2027-01-02',
+        items: [
+          'New: when your skips run out, you can make a shorter list with only the faces you like, instead of filling all 9 spots',
+          'New photos for Antonio da Medanore, Julio Roman, Mars de Colon, Romeo Fernandez and Sedah (Spain)',
+        ],
+      },
       {
         date: '2026-11-19',
         items: ['New: a “Skips left” counter under the Skip button, and a heads-up when only a few skips remain'],
@@ -152,9 +165,15 @@ const strings = {
     skipsLeft: (n) => `あと${n}回スキップできます`,
     skipWarnTitle: (n) => (n ? `残りのスキップは${n}回です` : 'スキップを使い切りました'),
     skipWarnText: (n) => (n
-      ? 'スキップを使い切ると、残った人の中から選ぶことになるため、興味のない子もTOP9に入ることがあります。'
-      : 'スキップを使い切ったため、これからは残った人の中から選ぶことになり、興味のない子もTOP9に入ることがあります。'),
+      ? 'スキップを使い切ると、残った人の中から選ぶことになります。その時は、好きな子だけの短いランキングにすることもできます。'
+      : 'TOP9を埋めるには、興味のない子も含めて残った人の中から選ぶことになります。好きな子だけの短いランキングにすることもできます。'),
     skipWarnOk: 'OK',
+    keepOpen: '好きな子だけでランキングを作る',
+    keepGoing: '残り全員から選び続ける',
+    keepTitle: '好きな子を選んでください',
+    keepText: 'ランキングに入れたい子をタップしてください。選ばなかった子は入らないので、9人より少なくなることもあります。',
+    keepConfirm: (n) => (n ? `TOP${n}を作る →` : '1人以上選んでください'),
+    keepRanking: '選んだ子だけでランキング中です。',
     smallPoolTitle: '選んだのが9人未満です',
     smallPoolText: (n) => `選んだチームには${n}人しかいないため、結果は9人ではなく${n}人になり、グリッドが不揃いになります。`,
     smallPoolStart: 'このまま始める',
@@ -188,6 +207,13 @@ const strings = {
     updates: 'Updates',
     updatesTitle: '更新情報',
     updatesList: [
+      {
+        date: '2027-01-02',
+        items: [
+          'スキップを使い切った時、9人を埋めずに好きな子だけでランキングを作れるように',
+          'スペインの写真を更新：アントニオ・ダ・メダノレ、フリオ・ロマン、マルス・デ・コロン、ロミオ・フェルナンデス、セダ',
+        ],
+      },
       {
         date: '2026-11-19',
         items: ['スキップボタンの下に残りのスキップ回数を表示し、残りわずかになるとお知らせを表示するように'],

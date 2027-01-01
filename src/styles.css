@@ -107,6 +107,12 @@ html:not(.touch) .team:hover { background: var(--soft); }
 .choice.neither:disabled { opacity: .35; cursor: default; }
 .skip-off, .skips-left { max-width: 30em; margin: 10px auto 0; font-size: 13px; color: var(--muted); }
 .skips-left { font-weight: 700; }
+.keep-open { margin-top: 10px; }
+.keep .card { padding: 4px 4px 8px; }
+.keep .card .name { min-height: 2.5em; margin-top: 6px; padding: 0 2px; font-size: 13px; overflow-wrap: anywhere; }
+.keep .card[aria-pressed="true"] { border-color: var(--pink); box-shadow: 0 0 0 2px var(--pink); }
+.keep .card[aria-pressed="false"] .portrait { opacity: .6; }
+.keep + .primary { margin-top: 16px; }
 html:not(.touch) .choice.back:not(:disabled):hover { border-color: var(--violet); }
 html:not(.touch) .choice.neither:not(:disabled):hover { opacity: .85; }
 .choice:active:not(:disabled) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--violet) 30%, transparent); }
